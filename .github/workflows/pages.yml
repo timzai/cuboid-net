@@ -28,6 +28,7 @@ jobs:
         uses: actions/configure-pages@v6
         with:
           enablement: true
+      # Name must stay github-pages (upload-pages-artifact's default) so deploy-pages can find it.
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v5
         with:
