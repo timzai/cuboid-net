@@ -178,28 +178,26 @@
 
   .skin.in { transform: rotateY(180deg); }
 
-  .out {
-    box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.42),
-      inset 0 0 0 1px rgba(36, 24, 16, 0.38);
+  .skin.out {
+    border: 2px solid #1a120c;
   }
 
-  .in {
-    box-shadow: inset 0 0 0 1px rgba(36, 24, 16, 0.45);
+  .skin.in {
+    border: 2px solid rgba(26, 18, 12, 0.85);
   }
 
-  [data-face="front"] .out { background: #f0c9a0; }
-  [data-face="front"] .in { background: #c9a27c; }
-  [data-face="back"] .out { background: #e7b4c6; }
-  [data-face="back"] .in { background: #c48fa0; }
-  [data-face="left"] .out { background: #9dcec0; }
-  [data-face="left"] .in { background: #7eada0; }
-  [data-face="right"] .out { background: #f0aa98; }
-  [data-face="right"] .in { background: #c98b7c; }
-  [data-face="top"] .out { background: #f3e4a8; }
-  [data-face="top"] .in { background: #cfc093; }
-  [data-face="bottom"] .out { background: #c5c8ea; }
-  [data-face="bottom"] .in { background: #9ea2c4; }
+  [data-face="front"] > .skin.out { background: #f0c9a0; }
+  [data-face="front"] > .skin.in { background: #c9a27c; }
+  [data-face="back"] > .skin.out { background: #e7b4c6; }
+  [data-face="back"] > .skin.in { background: #c48fa0; }
+  [data-face="left"] > .skin.out { background: #9dcec0; }
+  [data-face="left"] > .skin.in { background: #7eada0; }
+  [data-face="right"] > .skin.out { background: #f0aa98; }
+  [data-face="right"] > .skin.in { background: #c98b7c; }
+  [data-face="top"] > .skin.out { background: #f3e4a8; }
+  [data-face="top"] > .skin.in { background: #cfc093; }
+  [data-face="bottom"] > .skin.out { background: #c5c8ea; }
+  [data-face="bottom"] > .skin.in { background: #9ea2c4; }
 
   .skin svg {
     position: absolute;
@@ -392,7 +390,7 @@
   <header>
     <div>
       <h1>Cuboid net</h1>
-      <p id="subtitle">8 × 8 × 6 opens into a cross net. Each highlighted cell is 2 × 2.</p>
+      <p id="subtitle">8 × 8 × 6 · grid 2</p>
     </div>
     <p id="status">Solid</p>
   </header>
@@ -621,13 +619,13 @@ function paintFace(key) {
 
   const markup = node.innerHTML;
   const view = node.getAttribute("viewBox");
-  document.querySelectorAll('[data-face="' + key + '"] svg').forEach((svg) => {
+  document.querySelectorAll('[data-face="' + key + '"] > .skin > svg').forEach((svg) => {
     svg.setAttribute("viewBox", view);
     svg.setAttribute("preserveAspectRatio", "none");
     svg.innerHTML = markup;
   });
 
-  const label = document.querySelector('[data-face="' + key + '"] .label');
+  const label = document.querySelector('[data-face="' + key + '"] > .skin > .label');
   const unit = parseFloat(getComputedStyle(root).getPropertyValue("--unit")) || 22;
   const shortest = Math.min(U, V) * unit;
   label.innerHTML = "<b>" + face.name + "</b><span>" + U + " × " + V + "</span>";
@@ -640,18 +638,15 @@ function drawGrids() {
   const { L, W, H, grid } = state;
   const netW = 2 * (L + W);
   const netH = H + 2 * W;
-  subtitle.textContent = L + " × " + W + " × " + H + " opens into a cross net. Each highlighted cell is " + grid + " × " + grid + ".";
+  subtitle.textContent = L + " × " + W + " × " + H + " · grid " + grid;
   const front = axisCount(L) + " × " + axisCount(H);
   const side = axisCount(W) + " × " + axisCount(H);
   const cap = axisCount(L) + " × " + axisCount(W);
-  const even = [L, W, H].every((n) => n % grid === 0);
   statsEl.textContent =
-    "Cross net " + netW + " × " + netH +
-    ". Cells of " + grid + " × " + grid +
-    ": front and back " + front +
+    "Net " + netW + " × " + netH +
+    ". Front and back " + front +
     ", left and right " + side +
-    ", top and bottom " + cap +
-    (even ? "." : ". A plus sign is the leftover strip when a side does not divide evenly.");
+    ", top and bottom " + cap + ".";
 }
 
 function unitFor(amount) {
