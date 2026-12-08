@@ -1,0 +1,831 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cuboid net</title>
+<style>
+  :root {
+    --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+    --lpx: 176px;
+    --wpx: 176px;
+    --hpx: 132px;
+    --hinge: 90deg;
+    --shift-x: 0px;
+    --shift-z: 88px;
+    --cam-x: -18deg;
+    --cam-y: -38deg;
+    --persp: 1100px;
+    --unit: 22px;
+    --ink: #24180f;
+    --paper: #ece6dc;
+    --bg: #101218;
+    --text: #f4efe6;
+    --muted: #b7b0a4;
+    --line: rgba(255, 255, 255, 0.1);
+    --accent: #e7a15a;
+  }
+
+  * { box-sizing: border-box; }
+
+  html, body {
+    margin: 0;
+    height: 100%;
+    background: var(--bg);
+    color: var(--text);
+    font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+    color-scheme: dark;
+  }
+
+  body {
+    min-height: 100dvh;
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    overflow: hidden;
+  }
+
+  header {
+    display: flex;
+    justify-content: space-between;
+    align-items: end;
+    gap: 16px;
+    padding: 18px 22px 10px;
+  }
+
+  h1 {
+    margin: 0;
+    font-size: 1.35rem;
+    font-weight: 640;
+    letter-spacing: -0.035em;
+    line-height: 1.1;
+  }
+
+  header p {
+    margin: 4px 0 0;
+    color: var(--muted);
+    font-size: 0.92rem;
+    letter-spacing: -0.011em;
+    line-height: 1.35;
+  }
+
+  #status {
+    flex: none;
+    margin: 0;
+    padding: 6px 10px;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: #1a1d27;
+    color: var(--accent);
+    font-size: 0.72rem;
+    font-weight: 650;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  #world {
+    position: relative;
+    min-height: 0;
+    overflow: hidden;
+    background:
+      radial-gradient(ellipse 50% 42% at 50% 46%, rgba(255, 206, 150, 0.13), transparent 68%),
+      radial-gradient(ellipse 70% 55% at 50% 100%, rgba(48, 62, 120, 0.28), transparent 60%),
+      var(--bg);
+  }
+
+  #stage {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    perspective: var(--persp);
+  }
+
+  #camera {
+    transform-style: preserve-3d;
+    transform: rotateX(var(--cam-x)) rotateY(var(--cam-y));
+  }
+
+  #assembly {
+    position: relative;
+    width: var(--lpx);
+    height: var(--hpx);
+    transform-style: preserve-3d;
+    transform: translate3d(var(--shift-x), 0, var(--shift-z));
+  }
+
+  .face {
+    position: absolute;
+    transform-style: preserve-3d;
+  }
+
+  #front {
+    inset: 0;
+    transform: translateZ(0);
+  }
+
+  .top {
+    left: 0;
+    width: var(--lpx);
+    height: var(--wpx);
+    bottom: calc(100% - 1px);
+    transform-origin: center bottom;
+    transform: rotateX(var(--hinge));
+  }
+
+  .bottom {
+    left: 0;
+    width: var(--lpx);
+    height: var(--wpx);
+    top: calc(100% - 1px);
+    transform-origin: center top;
+    transform: rotateX(calc(var(--hinge) * -1));
+  }
+
+  .left {
+    top: 0;
+    width: var(--wpx);
+    height: var(--hpx);
+    right: calc(100% - 1px);
+    transform-origin: right center;
+    transform: rotateY(calc(var(--hinge) * -1));
+  }
+
+  .right {
+    top: 0;
+    width: var(--wpx);
+    height: var(--hpx);
+    left: calc(100% - 1px);
+    transform-origin: left center;
+    transform: rotateY(var(--hinge));
+  }
+
+  .back {
+    top: 0;
+    width: var(--lpx);
+    height: var(--hpx);
+    left: calc(100% - 1px);
+    transform-origin: left center;
+    transform: rotateY(var(--hinge));
+  }
+
+  .skin {
+    position: absolute;
+    inset: 0;
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
+    overflow: hidden;
+  }
+
+  .skin.in { transform: rotateY(180deg); }
+
+  .out {
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.42),
+      inset 0 0 0 1px rgba(36, 24, 16, 0.38);
+  }
+
+  .in {
+    box-shadow: inset 0 0 0 1px rgba(36, 24, 16, 0.45);
+  }
+
+  [data-face="front"] .out { background: #f0c9a0; }
+  [data-face="front"] .in { background: #c9a27c; }
+  [data-face="back"] .out { background: #e7b4c6; }
+  [data-face="back"] .in { background: #c48fa0; }
+  [data-face="left"] .out { background: #9dcec0; }
+  [data-face="left"] .in { background: #7eada0; }
+  [data-face="right"] .out { background: #f0aa98; }
+  [data-face="right"] .in { background: #c98b7c; }
+  [data-face="top"] .out { background: #f3e4a8; }
+  [data-face="top"] .in { background: #cfc093; }
+  [data-face="bottom"] .out { background: #c5c8ea; }
+  [data-face="bottom"] .in { background: #9ea2c4; }
+
+  .skin svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+
+  .cell { fill: rgba(255, 255, 255, 0.05); }
+  .cell.hi { fill: rgba(214, 112, 18, 0.5); }
+  .cell.partial { fill: rgba(255, 255, 255, 0.02); }
+  .cell.hi.partial { fill: rgba(214, 112, 18, 0.24); }
+  .in .cell.hi { fill: rgba(214, 112, 18, 0.28); }
+  .in .cell.hi.partial { fill: rgba(214, 112, 18, 0.14); }
+
+  .gridline {
+    stroke: rgba(36, 24, 15, 0.78);
+    stroke-width: 1.35;
+    vector-effect: non-scaling-stroke;
+    fill: none;
+  }
+
+  .label {
+    position: absolute;
+    z-index: 1;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    max-width: calc(100% - 12px);
+    color: var(--ink);
+    text-align: center;
+    pointer-events: none;
+    line-height: 1.12;
+    text-shadow: 0 1px 0 rgba(255, 255, 255, 0.35);
+  }
+
+  .label b {
+    display: block;
+    font-weight: 680;
+    letter-spacing: -0.03em;
+  }
+
+  .label span {
+    display: block;
+    margin-top: 1px;
+    opacity: 0.72;
+    font-weight: 560;
+    letter-spacing: 0.01em;
+  }
+
+  #dock {
+    display: grid;
+    gap: 12px;
+    padding: 14px 18px 16px;
+    border-top: 1px solid var(--line);
+    background: #161922;
+  }
+
+  .fields {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 14px 18px;
+  }
+
+  .field {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+  }
+
+  .field span {
+    color: var(--muted);
+    font-size: 0.78rem;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+
+  input[type="range"] {
+    width: 100%;
+    margin: 0;
+    accent-color: var(--accent);
+    cursor: pointer;
+  }
+
+  input[type="number"] {
+    width: 3.4rem;
+    padding: 4px 6px;
+    border-radius: 8px;
+    border: 1px solid var(--line);
+    background: #10131a;
+    color: var(--text);
+    font: inherit;
+    font-size: 0.95rem;
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+  }
+
+  .transport {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px 14px;
+  }
+
+  .buttons {
+    display: flex;
+    gap: 8px;
+  }
+
+  button {
+    appearance: none;
+    border: 1px solid var(--line);
+    background: #222633;
+    color: var(--text);
+    border-radius: 999px;
+    padding: 8px 14px;
+    font: inherit;
+    font-size: 0.9rem;
+    letter-spacing: -0.011em;
+    cursor: pointer;
+    transition: transform 160ms var(--ease-out), background 160ms ease, border-color 160ms ease;
+  }
+
+  button:hover { background: #2b3142; }
+  button:active { transform: scale(0.97); }
+  button[aria-pressed="true"] {
+    background: #3a2e22;
+    border-color: rgba(231, 161, 90, 0.7);
+    color: #ffd7ad;
+  }
+
+  .unfold {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    align-items: center;
+    gap: 8px;
+    flex: 1 1 220px;
+    min-width: 200px;
+    color: var(--muted);
+    font-size: 0.78rem;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+
+  .turn {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--muted);
+    font-size: 0.9rem;
+    letter-spacing: -0.011em;
+  }
+
+  .turn input { accent-color: var(--accent); }
+
+  #stats {
+    margin: 0;
+    color: var(--muted);
+    font-size: 0.9rem;
+    letter-spacing: -0.011em;
+    line-height: 1.4;
+    font-variant-numeric: tabular-nums;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  @media (max-width: 860px) {
+    .fields { grid-template-columns: 1fr 1fr; }
+    header { padding: 14px 14px 8px; }
+    #dock { padding: 12px 14px 14px; }
+  }
+
+  @media (max-width: 520px) {
+    .fields { grid-template-columns: 1fr; }
+    h1 { font-size: 1.15rem; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    button { transition: none; }
+  }
+</style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>Cuboid net</h1>
+      <p id="subtitle">8 × 8 × 6 opens into a cross net. Each highlighted cell is 2 × 2.</p>
+    </div>
+    <p id="status">Solid</p>
+  </header>
+
+  <main id="world">
+    <div id="stage" aria-hidden="true">
+      <div id="camera">
+        <div id="assembly">
+          <div class="face" id="front" data-face="front">
+            <div class="skin out"><svg></svg><div class="label"></div></div>
+            <div class="skin in"><svg></svg></div>
+
+            <div class="face top" data-face="top">
+              <div class="skin out"><svg></svg><div class="label"></div></div>
+              <div class="skin in"><svg></svg></div>
+            </div>
+            <div class="face bottom" data-face="bottom">
+              <div class="skin out"><svg></svg><div class="label"></div></div>
+              <div class="skin in"><svg></svg></div>
+            </div>
+            <div class="face left" data-face="left">
+              <div class="skin out"><svg></svg><div class="label"></div></div>
+              <div class="skin in"><svg></svg></div>
+            </div>
+            <div class="face right" data-face="right">
+              <div class="skin out"><svg></svg><div class="label"></div></div>
+              <div class="skin in"><svg></svg></div>
+              <div class="face back" data-face="back">
+                <div class="skin out"><svg></svg><div class="label"></div></div>
+                <div class="skin in"><svg></svg></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <section id="dock" aria-label="Cuboid controls">
+    <div class="fields">
+      <label class="field">
+        <span>Length</span>
+        <input id="len" type="range" min="1" max="24" step="1" value="8">
+        <input id="len-num" type="number" min="1" max="24" step="1" value="8" inputmode="numeric">
+      </label>
+      <label class="field">
+        <span>Width</span>
+        <input id="wid" type="range" min="1" max="24" step="1" value="8">
+        <input id="wid-num" type="number" min="1" max="24" step="1" value="8" inputmode="numeric">
+      </label>
+      <label class="field">
+        <span>Height</span>
+        <input id="hei" type="range" min="1" max="24" step="1" value="6">
+        <input id="hei-num" type="number" min="1" max="24" step="1" value="6" inputmode="numeric">
+      </label>
+      <label class="field">
+        <span>Grid</span>
+        <input id="grid" type="range" min="1" max="12" step="1" value="2">
+        <input id="grid-num" type="number" min="1" max="12" step="1" value="2" inputmode="numeric" aria-describedby="stats">
+      </label>
+    </div>
+    <div class="transport">
+      <div class="buttons">
+        <button type="button" id="btn-solid" aria-pressed="true">Solid</button>
+        <button type="button" id="btn-net" aria-pressed="false">Net</button>
+        <button type="button" id="btn-replay">Replay</button>
+      </div>
+      <label class="unfold">
+        <span>Solid</span>
+        <input id="unfold" type="range" min="0" max="1000" step="1" value="0" aria-valuetext="Solid">
+        <span>Net</span>
+      </label>
+      <label class="turn">
+        <input id="turn" type="checkbox" checked>
+        Turn while solid
+      </label>
+    </div>
+    <p id="stats"></p>
+  </section>
+
+<script>
+const root = document.documentElement;
+const world = document.getElementById("world");
+const subtitle = document.getElementById("subtitle");
+const statusEl = document.getElementById("status");
+const statsEl = document.getElementById("stats");
+const unfoldInput = document.getElementById("unfold");
+const turnInput = document.getElementById("turn");
+const btnSolid = document.getElementById("btn-solid");
+const btnNet = document.getElementById("btn-net");
+const btnReplay = document.getElementById("btn-replay");
+
+const NS = "http://www.w3.org/2000/svg";
+const NET_YAW = -16 * Math.PI / 180;
+const ease = bezier(0.77, 0, 0.175, 1);
+const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+const state = { L: 8, W: 8, H: 6, grid: 2 };
+let open = 0;
+let closedYaw = -36 * Math.PI / 180;
+let tween = null;
+let seq = 0;
+let raf = 0;
+let last = 0;
+
+const faces = {
+  front: {
+    name: "Front",
+    size: () => [state.L, state.H],
+    point: (u, v, U, V) => ({ x: u, y: V - v })
+  },
+  back: {
+    name: "Back",
+    size: () => [state.L, state.H],
+    point: (u, v, U, V) => ({ x: U - u, y: V - v })
+  },
+  left: {
+    name: "Left",
+    size: () => [state.W, state.H],
+    point: (u, v, U, V) => ({ x: U - u, y: V - v })
+  },
+  right: {
+    name: "Right",
+    size: () => [state.W, state.H],
+    point: (u, v, U, V) => ({ x: u, y: V - v })
+  },
+  top: {
+    name: "Top",
+    size: () => [state.L, state.W],
+    point: (u, v, U, V) => ({ x: u, y: V - v })
+  },
+  bottom: {
+    name: "Bottom",
+    size: () => [state.L, state.W],
+    point: (u, v, U, V) => ({ x: u, y: v })
+  }
+};
+
+function bezier(x1, y1, x2, y2) {
+  return function (x) {
+    let t = x;
+    for (let i = 0; i < 8; i++) {
+      const ct = 1 - t;
+      const xEst = 3 * ct * ct * t * x1 + 3 * ct * t * t * x2 + t * t * t;
+      const dx = 3 * ct * ct * x1 + 6 * ct * t * (x2 - x1) + 3 * t * t * (1 - x2);
+      if (Math.abs(dx) < 1e-6) break;
+      t = Math.min(1, Math.max(0, t - (xEst - x) / dx));
+    }
+    const ct = 1 - t;
+    return 3 * ct * ct * t * y1 + 3 * ct * t * t * y2 + t * t * t;
+  };
+}
+
+function lerpAngle(a, b, t) {
+  let d = b - a;
+  d = ((d + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI;
+  return a + d * t;
+}
+
+function clampInt(value, min, max) {
+  const n = Math.round(Number(value));
+  if (!Number.isFinite(n)) return null;
+  return Math.min(max, Math.max(min, n));
+}
+
+function axisCount(size) {
+  const g = state.grid;
+  const full = Math.floor((size + 1e-9) / g);
+  const rem = Math.round((size - full * g) * 1000) / 1000;
+  if (rem <= 0) return String(full);
+  return full + "+" + rem;
+}
+
+function paintFace(key) {
+  const face = faces[key];
+  const [U, V] = face.size();
+  const g = state.grid;
+  const node = document.createElementNS(NS, "svg");
+  node.setAttribute("viewBox", "0 0 " + U + " " + V);
+  node.setAttribute("preserveAspectRatio", "none");
+
+  const cols = Math.max(1, Math.ceil(U / g - 1e-9));
+  const rows = Math.max(1, Math.ceil(V / g - 1e-9));
+  for (let i = 0; i < cols; i++) {
+    for (let j = 0; j < rows; j++) {
+      const u = i * g;
+      const v = j * g;
+      const du = Math.min(g, U - u);
+      const dv = Math.min(g, V - v);
+      const p = face.point(u, v, U, V);
+      const q = face.point(u + du, v + dv, U, V);
+      const rect = document.createElementNS(NS, "rect");
+      rect.setAttribute("x", Math.min(p.x, q.x));
+      rect.setAttribute("y", Math.min(p.y, q.y));
+      rect.setAttribute("width", Math.abs(q.x - p.x));
+      rect.setAttribute("height", Math.abs(q.y - p.y));
+      const partial = du < g - 1e-6 || dv < g - 1e-6;
+      const hi = (i + j) % 2 === 0;
+      rect.setAttribute("class", "cell" + (hi ? " hi" : "") + (partial ? " partial" : ""));
+      node.appendChild(rect);
+    }
+  }
+
+  const ticks = (size) => {
+    const out = [0];
+    const n = Math.floor((size - 1e-6) / g);
+    for (let i = 1; i <= n; i++) out.push(i * g);
+    if (out[out.length - 1] !== size) out.push(size);
+    return out;
+  };
+
+  const addLine = (u0, v0, u1, v1) => {
+    const a = face.point(u0, v0, U, V);
+    const b = face.point(u1, v1, U, V);
+    const line = document.createElementNS(NS, "line");
+    line.setAttribute("x1", a.x);
+    line.setAttribute("y1", a.y);
+    line.setAttribute("x2", b.x);
+    line.setAttribute("y2", b.y);
+    line.setAttribute("class", "gridline");
+    node.appendChild(line);
+  };
+
+  ticks(U).forEach((u) => addLine(u, 0, u, V));
+  ticks(V).forEach((v) => addLine(0, v, U, v));
+
+  const markup = node.innerHTML;
+  const view = node.getAttribute("viewBox");
+  document.querySelectorAll('[data-face="' + key + '"] svg').forEach((svg) => {
+    svg.setAttribute("viewBox", view);
+    svg.setAttribute("preserveAspectRatio", "none");
+    svg.innerHTML = markup;
+  });
+
+  const label = document.querySelector('[data-face="' + key + '"] .label');
+  const unit = parseFloat(getComputedStyle(root).getPropertyValue("--unit")) || 22;
+  const shortest = Math.min(U, V) * unit;
+  label.innerHTML = "<b>" + face.name + "</b><span>" + U + " × " + V + "</span>";
+  label.style.fontSize = Math.max(10, Math.min(16, shortest * 0.2)) + "px";
+  label.style.display = shortest < 28 ? "none" : "";
+}
+
+function drawGrids() {
+  Object.keys(faces).forEach(paintFace);
+  const { L, W, H, grid } = state;
+  const netW = 2 * (L + W);
+  const netH = H + 2 * W;
+  subtitle.textContent = L + " × " + W + " × " + H + " opens into a cross net. Each highlighted cell is " + grid + " × " + grid + ".";
+  const front = axisCount(L) + " × " + axisCount(H);
+  const side = axisCount(W) + " × " + axisCount(H);
+  const cap = axisCount(L) + " × " + axisCount(W);
+  const even = [L, W, H].every((n) => n % grid === 0);
+  statsEl.textContent =
+    "Cross net " + netW + " × " + netH +
+    ". Cells of " + grid + " × " + grid +
+    ": front and back " + front +
+    ", left and right " + side +
+    ", top and bottom " + cap +
+    (even ? "." : ". A plus sign is the leftover strip when a side does not divide evenly.");
+}
+
+function unitFor(amount) {
+  const rect = world.getBoundingClientRect();
+  const padX = 72;
+  const padY = 48;
+  const availW = Math.max(80, rect.width - padX);
+  const availH = Math.max(80, rect.height - padY);
+  const { L, W, H } = state;
+  const netW = 2 * (L + W);
+  const netH = H + 2 * W;
+  const unitNet = Math.min(availW / netW, availH / netH);
+  const span = Math.max(L, W, H, (L + W) * 0.65);
+  const unitCube = Math.min(availW / (span * 1.55), availH / (span * 1.35));
+  return Math.max(6, unitNet * amount + unitCube * (1 - amount));
+}
+
+function apply() {
+  const { L, W, H } = state;
+  const amount = open;
+  const unit = unitFor(amount);
+  const lpx = L * unit;
+  const wpx = W * unit;
+  const hpx = H * unit;
+  const yaw = lerpAngle(closedYaw, NET_YAW, amount);
+  const pitch = (-20 - 8 * amount) * Math.PI / 180;
+
+  root.style.setProperty("--unit", unit + "px");
+  root.style.setProperty("--lpx", lpx + "px");
+  root.style.setProperty("--wpx", wpx + "px");
+  root.style.setProperty("--hpx", hpx + "px");
+  root.style.setProperty("--hinge", (1 - amount) * 90 + "deg");
+  root.style.setProperty("--shift-x", (-lpx / 2) * amount + "px");
+  root.style.setProperty("--shift-z", (wpx / 2) * (1 - amount) + "px");
+  root.style.setProperty("--cam-x", pitch * 180 / Math.PI + "deg");
+  root.style.setProperty("--cam-y", yaw * 180 / Math.PI + "deg");
+  root.style.setProperty("--persp", (1050 + 650 * amount) + "px");
+
+  document.querySelectorAll(".label").forEach((label) => {
+    const face = label.closest("[data-face]").dataset.face;
+    const [U, V] = faces[face].size();
+    const shortest = Math.min(U, V) * unit;
+    label.style.fontSize = Math.max(10, Math.min(16, shortest * 0.2)) + "px";
+    label.style.display = shortest < 28 ? "none" : "";
+  });
+
+  const slider = Math.round(amount * 1000);
+  if (document.activeElement !== unfoldInput) unfoldInput.value = String(slider);
+  unfoldInput.setAttribute("aria-valuetext", amount < 0.04 ? "Solid" : amount > 0.96 ? "Net" : "Unfolding");
+  btnSolid.setAttribute("aria-pressed", amount < 0.04 ? "true" : "false");
+  btnNet.setAttribute("aria-pressed", amount > 0.96 ? "true" : "false");
+  statusEl.textContent = amount < 0.04 ? "Solid" : amount > 0.96 ? "Net" : "Opening";
+}
+
+function ensureLoop() {
+  if (raf) return;
+  last = performance.now();
+  raf = requestAnimationFrame(tick);
+}
+
+function tick(now) {
+  const dt = Math.min(0.05, (now - last) / 1000);
+  last = now;
+  let busy = false;
+
+  if (tween) {
+    busy = true;
+    const t = Math.min(1, (now - tween.start) / tween.dur);
+    open = tween.from + (tween.to - tween.from) * ease(t);
+    if (t >= 1) {
+      open = tween.to;
+      const then = tween.then;
+      tween = null;
+      if (then) then();
+    }
+  }
+
+  if (!tween && open <= 0.001 && turnInput.checked && !reduced) {
+    closedYaw += dt * 0.42;
+    busy = true;
+  }
+
+  apply();
+  if (busy || tween) {
+    raf = requestAnimationFrame(tick);
+  } else {
+    raf = 0;
+  }
+}
+
+function animateTo(target, dur, then) {
+  tween = { from: open, to: target, start: performance.now(), dur, then: then || null };
+  ensureLoop();
+}
+
+function interrupt() {
+  seq += 1;
+  tween = null;
+}
+
+function replay() {
+  const id = ++seq;
+  const finish = () => {
+    if (seq !== id) return;
+    animateTo(1, reduced ? 1 : 1550);
+  };
+  if (open < 0.02) {
+    setTimeout(finish, reduced ? 0 : 700);
+    ensureLoop();
+    return;
+  }
+  animateTo(0, reduced ? 1 : 780, () => {
+    setTimeout(finish, reduced ? 0 : 650);
+  });
+}
+
+function bindPair(rangeId, numId, key, max) {
+  const range = document.getElementById(rangeId);
+  const num = document.getElementById(numId);
+  const commit = (raw) => {
+    const next = clampInt(raw, 1, max);
+    if (next == null) return;
+    state[key] = next;
+    range.value = String(next);
+    num.value = String(next);
+    drawGrids();
+    apply();
+  };
+  range.addEventListener("input", () => commit(range.value));
+  num.addEventListener("input", () => commit(num.value));
+}
+
+bindPair("len", "len-num", "L", 24);
+bindPair("wid", "wid-num", "W", 24);
+bindPair("hei", "hei-num", "H", 24);
+bindPair("grid", "grid-num", "grid", 12);
+
+btnSolid.addEventListener("click", () => {
+  interrupt();
+  animateTo(0, reduced ? 1 : 780);
+});
+btnNet.addEventListener("click", () => {
+  interrupt();
+  animateTo(1, reduced ? 1 : 1550);
+});
+btnReplay.addEventListener("click", replay);
+
+unfoldInput.addEventListener("input", () => {
+  interrupt();
+  open = Number(unfoldInput.value) / 1000;
+  apply();
+  if (open <= 0.001 && turnInput.checked) ensureLoop();
+});
+
+turnInput.addEventListener("change", () => {
+  if (turnInput.checked && open <= 0.001) ensureLoop();
+});
+
+addEventListener("resize", () => {
+  apply();
+  drawGrids();
+});
+
+drawGrids();
+apply();
+
+if (reduced) {
+  open = 1;
+  apply();
+  drawGrids();
+} else {
+  ensureLoop();
+  setTimeout(() => animateTo(1, 1550), 1100);
+}
+</script>
+</body>
+</html>
